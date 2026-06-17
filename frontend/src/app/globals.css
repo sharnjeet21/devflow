@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,16 +8,32 @@
   * {
     box-sizing: border-box;
   }
+  :root {
+    color-scheme: dark;
+    --page-bg: #07111f;
+    --page-panel: rgba(8, 15, 30, 0.72);
+    --page-panel-strong: #08101d;
+    --page-border: rgba(148, 163, 184, 0.12);
+    --page-text: #e5eefb;
+    --page-muted: #8ca0bf;
+    --page-accent: #67e8f9;
+    --page-secondary: #f59e0b;
+  }
   body {
     @apply font-sans antialiased;
+    background:
+      radial-gradient(circle at top left, rgba(103, 232, 249, 0.16), transparent 28%),
+      radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 24%),
+      linear-gradient(180deg, #08101d 0%, #020617 100%);
+    color: var(--page-text);
   }
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { @apply bg-gray-300 dark:bg-gray-700 rounded-full; }
-::-webkit-scrollbar-thumb:hover { @apply bg-gray-400 dark:bg-gray-600; }
+::-webkit-scrollbar-thumb { @apply rounded-full bg-slate-700; }
+::-webkit-scrollbar-thumb:hover { @apply bg-slate-600; }
 
 /* Glassmorphism */
 .glass {
@@ -29,7 +45,7 @@
 
 /* Gradient text */
 .gradient-text {
-  background: linear-gradient(to right, #6366f1, #a855f7, #ec4899);
+  background: linear-gradient(to right, #67e8f9, #38bdf8, #f59e0b);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -42,4 +58,18 @@
 }
 .status-dot-running {
   animation: statusPulse 2s ease-in-out infinite;
+}
+
+.panel-dark {
+  background: var(--page-panel);
+  border: 1px solid var(--page-border);
+  box-shadow: 0 22px 60px rgba(2, 6, 23, 0.28);
+  backdrop-filter: blur(24px);
+}
+
+.panel-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
 }

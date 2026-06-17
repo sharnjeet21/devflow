@@ -3,10 +3,12 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
+.venv/
 .env
 .env.local
 .DS_Store
 *.log
+.logs/
 coverage/
 .pytest_cache/
 .vscode/

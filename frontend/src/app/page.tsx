@@ -16,8 +16,12 @@ export default function Home() {
   }, [token, router])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-950 via-gray-900 to-purple-950">
-      <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+    <div className="panel-grid flex min-h-screen items-center justify-center">
+      <div className="panel-dark rounded-[28px] px-8 py-7 text-center">
+        <div className="mx-auto mb-4 h-10 w-10 rounded-full border-4 border-cyan-400 border-t-transparent animate-spin" />
+        <p className="text-sm font-medium text-white">Opening DevFlow Control Center</p>
+        <p className="mt-1 text-xs text-slate-400">Restoring your workspace and live telemetry.</p>
+      </div>
     </div>
   )
 }

@@ -4,43 +4,56 @@ import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { authMiddleware } from './middleware/auth';
+import { observabilityMiddleware, renderPrometheusMetrics } from './observability';
 
 const app = express();
 const server = http.createServer(app);
 const PORT = process.env.PORT || 4000;
+const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:4001';
+const METRICS_SERVICE_URL = process.env.METRICS_SERVICE_URL || 'http://localhost:4002';
 
 app.use(cors({ origin: '*' }));
+app.use(observabilityMiddleware);
 
 // Health check
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'api-gateway', timestamp: new Date().toISOString() });
 });
 
+app.get('/internal/metrics', (_req, res) => {
+  res.type('text/plain; version=0.0.4; charset=utf-8').send(renderPrometheusMetrics());
+});
+
 // Auth routes (no auth required)
 app.use('/auth', createProxyMiddleware({
-  target: process.env.AUTH_SERVICE_URL || 'http://auth-service:4001',
+  target: AUTH_SERVICE_URL,
   changeOrigin: true,
   pathRewrite: { '^/auth': '/auth' },
 }));
 
 // Protected routes
 app.use('/users', authMiddleware, createProxyMiddleware({
-  target: process.env.AUTH_SERVICE_URL || 'http://auth-service:4001',
+  target: AUTH_SERVICE_URL,
   changeOrigin: true,
 }));
 
 app.use('/metrics', authMiddleware, createProxyMiddleware({
-  target: process.env.METRICS_SERVICE_URL || 'http://metrics-service:4002',
+  target: METRICS_SERVICE_URL,
   changeOrigin: true,
 }));
 
 app.use('/containers', authMiddleware, createProxyMiddleware({
-  target: process.env.METRICS_SERVICE_URL || 'http://metrics-service:4002',
+  target: METRICS_SERVICE_URL,
   changeOrigin: true,
 }));
 
 app.use('/pipelines', authMiddleware, createProxyMiddleware({
-  target: process.env.METRICS_SERVICE_URL || 'http://metrics-service:4002',
+  target: METRICS_SERVICE_URL,
+  changeOrigin: true,
+}));
+
+app.use('/alerts', authMiddleware, createProxyMiddleware({
+  target: METRICS_SERVICE_URL,
   changeOrigin: true,
 }));
 
@@ -65,8 +78,7 @@ setInterval(async () => {
   if (clients.size === 0) return;
   try {
     const axios = (await import('axios')).default;
-    const metricsUrl = process.env.METRICS_SERVICE_URL || 'http://metrics-service:4002';
-    const { data } = await axios.get(`${metricsUrl}/metrics/system`, { timeout: 3000 });
+    const { data } = await axios.get(`${METRICS_SERVICE_URL}/metrics/system`, { timeout: 3000 });
     const payload = JSON.stringify({ type: 'metrics', data });
     clients.forEach(client => {
       if (client.readyState === WebSocket.OPEN) {

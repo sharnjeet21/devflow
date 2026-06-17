@@ -1,49 +1,37 @@
 'use client'
-import { useEffect, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Users, Shield, Eye, Code2, RefreshCw } from 'lucide-react'
+import { Code2, Eye, RefreshCw, Shield, Users } from 'lucide-react'
+import clsx from 'clsx'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
-import clsx from 'clsx'
-
-interface User {
-  id: string
-  name: string
-  email: string
-  role: string
-  avatar_url?: string
-  created_at?: string
-}
+import { useWorkspaceStore } from '@/store/workspaceStore'
 
 const roleConfig = {
-  admin:     { icon: Shield, color: 'text-red-500',    bg: 'bg-red-50 dark:bg-red-500/10',     label: 'Admin'     },
-  developer: { icon: Code2,  color: 'text-blue-500',   bg: 'bg-blue-50 dark:bg-blue-500/10',   label: 'Developer' },
-  viewer:    { icon: Eye,    color: 'text-gray-500',   bg: 'bg-gray-50 dark:bg-gray-500/10',   label: 'Viewer'    },
+  admin: { icon: Shield, color: 'text-rose-300', bg: 'bg-rose-500/10', label: 'Admin' },
+  developer: { icon: Code2, color: 'text-cyan-300', bg: 'bg-cyan-500/10', label: 'Developer' },
+  viewer: { icon: Eye, color: 'text-slate-300', bg: 'bg-slate-500/10', label: 'Viewer' },
 }
 
 export default function UsersPage() {
   const { user: currentUser } = useAuthStore()
-  const [users, setUsers] = useState<User[]>([])
-  const [loading, setLoading] = useState(true)
+  const { users, hydrateUsers } = useWorkspaceStore()
+  const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState('')
 
   const fetchUsers = async () => {
     setLoading(true)
     try {
-      const data = await authApi.me()
-      // API only returns current user — show it plus mock teammates
-      setUsers([
-        data,
-        { id: '2', name: 'Jane Smith',   email: 'jane@devflow.com',  role: 'developer', created_at: new Date().toISOString() },
-        { id: '3', name: 'Bob Johnson',  email: 'bob@devflow.com',   role: 'developer', created_at: new Date().toISOString() },
-        { id: '4', name: 'Alice Brown',  email: 'alice@devflow.com', role: 'viewer',    created_at: new Date().toISOString() },
-      ])
+      const data = await authApi.users()
+      hydrateUsers(data)
     } catch {
-      setUsers([
-        { id: '1', name: currentUser?.name ?? 'Admin User', email: currentUser?.email ?? 'admin@devflow.com', role: currentUser?.role ?? 'admin', created_at: new Date().toISOString() },
-        { id: '2', name: 'Jane Smith',   email: 'jane@devflow.com',  role: 'developer', created_at: new Date().toISOString() },
-        { id: '3', name: 'Bob Johnson',  email: 'bob@devflow.com',   role: 'developer', created_at: new Date().toISOString() },
-        { id: '4', name: 'Alice Brown',  email: 'alice@devflow.com', role: 'viewer',    created_at: new Date().toISOString() },
-      ])
+      try {
+        const data = await authApi.me()
+        hydrateUsers([data])
+      } catch {
+        hydrateUsers([])
+      }
     } finally {
       setLoading(false)
     }
@@ -51,123 +39,99 @@ export default function UsersPage() {
 
   useEffect(() => { fetchUsers() }, [])
 
+  const filteredUsers = useMemo(() => users.filter((member) =>
+    `${member.name} ${member.email} ${member.role}`.toLowerCase().includes(query.toLowerCase())
+  ), [query, users])
+
   const roleCounts = {
-    admin:     users.filter(u => u.role === 'admin').length,
-    developer: users.filter(u => u.role === 'developer').length,
-    viewer:    users.filter(u => u.role === 'viewer').length,
+    admin: users.filter((member) => member.role === 'admin').length,
+    developer: users.filter((member) => member.role === 'developer').length,
+    viewer: users.filter((member) => member.role === 'viewer').length,
   }
 
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto">
-      {/* Header */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Users</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">Manage team members and their roles</p>
-      </motion.div>
-
-      {/* Role summary */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-3 gap-4"
-      >
-        {(['admin', 'developer', 'viewer'] as const).map((role) => {
-          const cfg = roleConfig[role]
-          return (
-            <div key={role} className={clsx('rounded-2xl p-4 border border-gray-200 dark:border-gray-800', cfg.bg)}>
-              <div className="flex items-center gap-2 mb-2">
-                <cfg.icon className={clsx('w-4 h-4', cfg.color)} />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{cfg.label}s</span>
-              </div>
-              <p className={clsx('text-2xl font-bold', cfg.color)}>{roleCounts[role]}</p>
-            </div>
-          )
-        })}
-      </motion.div>
-
-      {/* Users table */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.2 }}
-        className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden"
-      >
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-800">
+    <div className="mx-auto max-w-[1600px] space-y-6">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="panel-dark rounded-[32px] p-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-indigo-500" /> Team Members
-            </h2>
-            <p className="text-sm text-gray-400 mt-0.5">{users.length} total users</p>
+            <h1 className="text-3xl font-bold text-white">Team Workspace</h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">
+              Live users from the authentication database.
+            </p>
           </div>
-          <button
-            onClick={fetchUsers}
-            className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition"
-          >
-            <RefreshCw className="w-4 h-4" />
+          <div className="grid grid-cols-3 gap-3">
+            {(['admin', 'developer', 'viewer'] as const).map((role) => {
+              const cfg = roleConfig[role]
+              return (
+                <div key={role} className={clsx('rounded-2xl border border-white/8 px-4 py-3', cfg.bg)}>
+                  <cfg.icon className={clsx('mb-2 h-4 w-4', cfg.color)} />
+                  <p className={clsx('text-2xl font-bold', cfg.color)}>{roleCounts[role]}</p>
+                  <p className="text-xs text-slate-400">{cfg.label}s</p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </motion.div>
+
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-[28px] border border-slate-800 bg-slate-950/90">
+        <div className="flex flex-col gap-3 border-b border-slate-800 p-5 md:flex-row md:items-center">
+          <div className="flex-1">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+              <Users className="h-5 w-5 text-cyan-300" />
+              Active roster
+            </h2>
+            <p className="mt-1 text-sm text-slate-400">{loading ? 'Loading users' : `${users.length} database users`}</p>
+          </div>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search users..."
+            className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/30 focus:outline-none md:max-w-xs"
+          />
+          <button onClick={fetchUsers} className="rounded-2xl p-2.5 text-slate-400 transition hover:bg-white/5 hover:text-white">
+            <RefreshCw className={clsx('h-4 w-4', loading && 'animate-spin')} />
           </button>
         </div>
 
-        {loading ? (
-          <div className="p-8 flex justify-center">
-            <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 dark:border-gray-800">
-                  <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">User</th>
-                  <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Email</th>
-                  <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Role</th>
-                  <th className="text-left px-6 py-3 text-xs font-medium text-gray-400 uppercase tracking-wider">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {users.map((u, i) => {
-                  const cfg = roleConfig[u.role as keyof typeof roleConfig] ?? roleConfig.viewer
-                  const isCurrentUser = u.email === currentUser?.email
-                  return (
-                    <motion.tr
-                      key={u.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-gradient-to-br from-indigo-400 to-purple-500 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                            {u.name.charAt(0)}
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900 dark:text-white">{u.name}</p>
-                            {isCurrentUser && (
-                              <span className="text-xs text-indigo-500">You</span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{u.email}</td>
-                      <td className="px-6 py-4">
-                        <span className={clsx('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium', cfg.bg, cfg.color)}>
-                          <cfg.icon className="w-3 h-3" />
-                          {cfg.label}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
-                          <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
-                          Active
-                        </span>
-                      </td>
-                    </motion.tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="divide-y divide-slate-800">
+          {filteredUsers.map((member, index) => {
+            const cfg = roleConfig[member.role]
+            const isCurrentUser = member.email === currentUser?.email
+            return (
+              <motion.div
+                key={member.id}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.04 }}
+                className="flex flex-col gap-4 p-5 md:flex-row md:items-center"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-amber-500 text-sm font-bold text-white">
+                    {member.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-white">{member.name}</p>
+                      {isCurrentUser && <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 text-[11px] text-cyan-200">You</span>}
+                    </div>
+                    <p className="truncate text-sm text-slate-400">{member.email}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium', cfg.bg, cfg.color)}>
+                    <cfg.icon className="h-3 w-3" />
+                    {cfg.label}
+                  </span>
+                  {member.created_at && <span className="text-xs text-slate-500">Created {new Date(member.created_at).toLocaleDateString()}</span>}
+                </div>
+              </motion.div>
+            )
+          })}
+          {filteredUsers.length === 0 && (
+            <div className="p-10 text-center text-sm text-slate-500">No database users found.</div>
+          )}
+        </div>
       </motion.div>
     </div>
   )

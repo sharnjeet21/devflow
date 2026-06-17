@@ -3,8 +3,8 @@ import './globals.css'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 
 export const metadata: Metadata = {
-  title: 'DevFlow Dashboard',
-  description: 'Full-stack DevOps monitoring and management dashboard',
+  title: 'DevFlow Control Center',
+  description: 'Advanced DevOps command center for live operations, releases, and infrastructure observability',
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>
+      <body className="min-h-screen">
         <ThemeProvider>
           {children}
         </ThemeProvider>

@@ -1,16 +1,18 @@
 'use client'
+
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Settings, User, Bell, Shield, Palette, Save } from 'lucide-react'
+import { Bell, Palette, Save, Settings, Shield, User, Workflow } from 'lucide-react'
+import clsx from 'clsx'
 import { useAuthStore } from '@/store/authStore'
 import { useTheme } from '@/components/providers/ThemeProvider'
-import clsx from 'clsx'
 
 const sections = [
-  { id: 'profile',       label: 'Profile',        icon: User    },
-  { id: 'notifications', label: 'Notifications',  icon: Bell    },
-  { id: 'security',      label: 'Security',       icon: Shield  },
-  { id: 'appearance',    label: 'Appearance',     icon: Palette },
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'automation', label: 'Automation', icon: Workflow },
+  { id: 'security', label: 'Security', icon: Shield },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
 ]
 
 export default function SettingsPage() {
@@ -18,207 +20,163 @@ export default function SettingsPage() {
   const { theme, toggle } = useTheme()
   const [active, setActive] = useState('profile')
   const [saved, setSaved] = useState(false)
-
-  const [profileForm, setProfileForm] = useState({
-    name:  user?.name  ?? '',
-    email: user?.email ?? '',
-  })
-
   const [notifications, setNotifications] = useState({
-    deployments: true,
-    alerts:      true,
-    pipelines:   true,
-    weekly:      false,
+    deploys: true,
+    incidents: true,
+    nightlyReports: false,
+    onCallEscalations: true,
+  })
+  const [automation, setAutomation] = useState({
+    smartRouting: true,
+    rollbackGuardrails: true,
+    releaseSummaries: true,
   })
 
   const handleSave = () => {
     setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setTimeout(() => setSaved(false), 1800)
   }
 
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto">
-      {/* Header */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Settings className="w-6 h-6 text-indigo-500" /> Settings
+    <div className="mx-auto max-w-[1600px] space-y-6">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="panel-dark rounded-[32px] p-6">
+        <h1 className="flex items-center gap-2 text-3xl font-bold text-white">
+          <Settings className="h-7 w-7 text-cyan-300" />
+          Workspace Settings
         </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">Manage your account and preferences</p>
+        <p className="mt-2 max-w-2xl text-sm text-slate-300">
+          Tune personal preferences, operator guardrails, and automation defaults for the whole control center.
+        </p>
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="flex gap-6"
-      >
-        {/* Sidebar nav */}
-        <div className="w-48 flex-shrink-0">
-          <nav className="space-y-1">
-            {sections.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setActive(s.id)}
-                className={clsx(
-                  'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                  active === s.id
-                    ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-                )}
-              >
-                <s.icon className="w-4 h-4" />
-                {s.label}
-              </button>
-            ))}
-          </nav>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[260px_1fr]">
+        <div className="rounded-[28px] border border-slate-800 bg-slate-950/90 p-3">
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              onClick={() => setActive(section.id)}
+              className={clsx(
+                'mb-1 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm transition last:mb-0',
+                active === section.id ? 'bg-cyan-400/15 text-cyan-200' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+              )}
+            >
+              <section.icon className="h-4 w-4" />
+              {section.label}
+            </button>
+          ))}
         </div>
 
-        {/* Content panel */}
-        <div className="flex-1 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm p-6">
-
-          {/* Profile */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="rounded-[28px] border border-slate-800 bg-slate-950/90 p-6">
           {active === 'profile' && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Profile</h2>
-
+              <h2 className="text-xl font-semibold text-white">Operator profile</h2>
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-indigo-400 to-purple-500 rounded-2xl flex items-center justify-center text-white text-2xl font-bold">
+                <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-gradient-to-br from-cyan-400 to-amber-500 text-2xl font-bold text-white">
                   {user?.name?.charAt(0) ?? 'U'}
                 </div>
                 <div>
-                  <p className="font-medium text-gray-900 dark:text-white">{user?.name}</p>
-                  <p className="text-sm text-gray-400 capitalize">{user?.role}</p>
+                  <p className="text-lg font-semibold text-white">{user?.name}</p>
+                  <p className="text-sm capitalize text-slate-400">{user?.role}</p>
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Full Name</label>
-                  <input
-                    type="text"
-                    value={profileForm.name}
-                    onChange={e => setProfileForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Email</label>
-                  <input
-                    type="email"
-                    value={profileForm.email}
-                    onChange={e => setProfileForm(f => ({ ...f, email: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <input defaultValue={user?.name} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-cyan-400/30 focus:outline-none" />
+                <input defaultValue={user?.email} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-cyan-400/30 focus:outline-none" />
               </div>
             </div>
           )}
 
-          {/* Notifications */}
           {active === 'notifications' && (
-            <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Notifications</h2>
-              <div className="space-y-4">
-                {Object.entries(notifications).map(([key, val]) => (
-                  <div key={key} className="flex items-center justify-between py-3 border-b border-gray-100 dark:border-gray-800 last:border-0">
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-white">Notification policy</h2>
+              {Object.entries(notifications).map(([key, value]) => (
+                <div key={key} className="flex items-center justify-between rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-white capitalize">{key}</p>
+                    <p className="text-xs text-slate-400">Choose whether DevFlow should surface this signal immediately.</p>
+                  </div>
+                  <button
+                    onClick={() => setNotifications((state) => ({ ...state, [key]: !value }))}
+                    className={clsx('relative h-6 w-11 rounded-full transition', value ? 'bg-cyan-400' : 'bg-slate-700')}
+                  >
+                    <span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white transition', value ? 'translate-x-5' : 'translate-x-0.5')} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {active === 'automation' && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-white">Automation guardrails</h2>
+              {Object.entries(automation).map(([key, value]) => (
+                <div key={key} className="rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3">
+                  <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white capitalize">{key} alerts</p>
-                      <p className="text-xs text-gray-400 mt-0.5">Receive notifications for {key}</p>
+                      <p className="text-sm font-medium capitalize text-white">{key.replace(/([A-Z])/g, ' $1')}</p>
+                      <p className="text-xs text-slate-400">Advanced workflows stay on unless the team needs manual control.</p>
                     </div>
                     <button
-                      onClick={() => setNotifications(n => ({ ...n, [key]: !val }))}
-                      className={clsx(
-                        'relative w-10 h-5 rounded-full transition-colors',
-                        val ? 'bg-indigo-500' : 'bg-gray-200 dark:bg-gray-700'
-                      )}
+                      onClick={() => setAutomation((state) => ({ ...state, [key]: !value }))}
+                      className={clsx('rounded-full px-3 py-1 text-xs', value ? 'bg-emerald-500/10 text-emerald-300' : 'bg-slate-700 text-slate-300')}
                     >
-                      <span className={clsx(
-                        'absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform',
-                        val ? 'translate-x-5' : 'translate-x-0.5'
-                      )} />
+                      {value ? 'Enabled' : 'Disabled'}
                     </button>
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {active === 'security' && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-white">Security posture</h2>
+              <div className="rounded-2xl border border-emerald-400/15 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+                MFA enforced, release approvals protected, and session renewal working normally.
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <input placeholder="Current password" type="password" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-cyan-400/30 focus:outline-none" />
+                <input placeholder="New password" type="password" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-cyan-400/30 focus:outline-none" />
+                <input placeholder="Confirm password" type="password" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white focus:border-cyan-400/30 focus:outline-none" />
+              </div>
+            </div>
+          )}
+
+          {active === 'appearance' && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold text-white">Appearance</h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {(['light', 'dark'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => { if (theme !== mode) toggle() }}
+                    className={clsx(
+                      'rounded-[24px] border p-5 text-left transition',
+                      theme === mode ? 'border-cyan-400/30 bg-cyan-400/10 text-cyan-200' : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.05]'
+                    )}
+                  >
+                    <p className="text-sm font-semibold capitalize">{mode}</p>
+                    <p className="mt-1 text-xs text-slate-400">Switch the control center atmosphere to match your workspace.</p>
+                  </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Security */}
-          {active === 'security' && (
-            <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Security</h2>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Current Password</label>
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">New Password</label>
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Confirm New Password</label>
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500 transition"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Appearance */}
-          {active === 'appearance' && (
-            <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Appearance</h2>
-              <div>
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Theme</p>
-                <div className="flex gap-3">
-                  {(['light', 'dark'] as const).map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => { if (theme !== t) toggle() }}
-                      className={clsx(
-                        'flex-1 py-3 rounded-xl border-2 text-sm font-medium capitalize transition-all',
-                        theme === t
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                          : 'border-gray-200 dark:border-gray-700 text-gray-500 hover:border-gray-300 dark:hover:border-gray-600'
-                      )}
-                    >
-                      {t === 'light' ? '☀️' : '🌙'} {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Save button */}
-          <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-800">
+          <div className="mt-6 border-t border-slate-800 pt-5">
             <button
               onClick={handleSave}
               className={clsx(
-                'flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all',
-                saved
-                  ? 'bg-green-500 text-white'
-                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                'flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold transition',
+                saved ? 'bg-emerald-500 text-slate-950' : 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
               )}
             >
-              <Save className="w-4 h-4" />
-              {saved ? 'Saved!' : 'Save Changes'}
+              <Save className="h-4 w-4" />
+              {saved ? 'Saved' : 'Save changes'}
             </button>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </div>
   )
 }

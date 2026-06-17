@@ -11,11 +11,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem('theme') as Theme | null
-    if (saved) setTheme(saved)
+    if (saved) {
+      setTheme(saved)
+      return
+    }
+    if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+      setTheme('light')
+    }
   }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.documentElement.style.colorScheme = theme
     localStorage.setItem('theme', theme)
   }, [theme])
 

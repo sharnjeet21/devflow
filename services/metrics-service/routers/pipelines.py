@@ -1,8 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
-from datetime import datetime
-import random
+import os
 
 router = APIRouter()
 
@@ -10,48 +9,76 @@ class PipelineRun(BaseModel):
     id: str
     pipeline_name: str
     branch: str
-    commit_hash: str
-    commit_message: str
+    commit_hash: Optional[str]
+    commit_message: Optional[str]
     status: str
     duration_seconds: Optional[int]
     started_at: str
 
-# Mock pipeline data (in production, fetch from PostgreSQL)
-MOCK_PIPELINES = [
-    PipelineRun(id="1", pipeline_name="Build & Test", branch="main",
-                commit_hash="a1b2c3d", commit_message="feat: add user dashboard",
-                status="success", duration_seconds=142, started_at="2024-01-15T10:30:00Z"),
-    PipelineRun(id="2", pipeline_name="Build & Test", branch="dev",
-                commit_hash="e4f5g6h", commit_message="fix: resolve auth token bug",
-                status="success", duration_seconds=98, started_at="2024-01-15T09:15:00Z"),
-    PipelineRun(id="3", pipeline_name="Deploy to Staging", branch="main",
-                commit_hash="a1b2c3d", commit_message="feat: add user dashboard",
-                status="running", duration_seconds=None, started_at="2024-01-15T10:45:00Z"),
-    PipelineRun(id="4", pipeline_name="Build & Test", branch="feature/metrics",
-                commit_hash="i7j8k9l", commit_message="feat: add metrics charts",
-                status="failed", duration_seconds=67, started_at="2024-01-15T08:00:00Z"),
-    PipelineRun(id="5", pipeline_name="Deploy to Production", branch="main",
-                commit_hash="z9y8x7w", commit_message="release: v1.2.0",
-                status="success", duration_seconds=210, started_at="2024-01-14T18:00:00Z"),
-]
+def get_database_url() -> str:
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise HTTPException(status_code=503, detail="DATABASE_URL is not configured")
+    return database_url
+
+def connect():
+    try:
+        import psycopg2
+        import psycopg2.extras
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL driver is not installed") from exc
+
+    try:
+        return psycopg2.connect(get_database_url(), cursor_factory=psycopg2.extras.RealDictCursor)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="PostgreSQL is unavailable") from exc
 
 @router.get("/", response_model=List[PipelineRun])
 def get_pipelines():
-    return MOCK_PIPELINES
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    id::text,
+                    pipeline_name,
+                    branch,
+                    commit_hash,
+                    commit_message,
+                    status,
+                    duration_seconds,
+                    started_at::text
+                FROM pipeline_runs
+                ORDER BY started_at DESC
+                LIMIT 100
+                """
+            )
+            return cur.fetchall()
 
 @router.get("/stats")
 def get_pipeline_stats():
-    total = len(MOCK_PIPELINES)
-    success = sum(1 for p in MOCK_PIPELINES if p.status == "success")
-    failed = sum(1 for p in MOCK_PIPELINES if p.status == "failed")
-    running = sum(1 for p in MOCK_PIPELINES if p.status == "running")
-    avg_duration = sum(p.duration_seconds for p in MOCK_PIPELINES if p.duration_seconds) / max(1, total)
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COUNT(*)::int AS total,
+                    COUNT(*) FILTER (WHERE status = 'success')::int AS success,
+                    COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+                    COUNT(*) FILTER (WHERE status = 'running')::int AS running,
+                    COALESCE(AVG(duration_seconds) FILTER (WHERE duration_seconds IS NOT NULL), 0)::float AS avg_duration_seconds
+                FROM pipeline_runs
+                """
+            )
+            row = cur.fetchone()
 
+    total = row["total"] or 0
+    success = row["success"] or 0
     return {
         "total": total,
         "success": success,
-        "failed": failed,
-        "running": running,
-        "success_rate": round((success / total) * 100, 1),
-        "avg_duration_seconds": round(avg_duration, 1)
+        "failed": row["failed"] or 0,
+        "running": row["running"] or 0,
+        "success_rate": round((success / total) * 100, 1) if total else 0,
+        "avg_duration_seconds": round(row["avg_duration_seconds"] or 0, 1),
     }

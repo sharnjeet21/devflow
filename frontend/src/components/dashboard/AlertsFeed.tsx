@@ -1,81 +1,83 @@
 'use client'
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertTriangle, Info, XCircle, CheckCircle2, Bell, BellOff, X } from 'lucide-react'
+import { AlertTriangle, Bell, BellOff, CheckCircle2, Info, XCircle } from 'lucide-react'
 import clsx from 'clsx'
-
-interface Alert {
-  id: number
-  title: string
-  message: string
-  severity: 'critical' | 'warning' | 'info' | 'success'
-  service: string
-  time: string
-  resolved: boolean
-}
-
-const INITIAL_ALERTS: Alert[] = [
-  { id: 1, title: 'High CPU Usage',       message: 'CPU exceeded 85% threshold',       severity: 'warning',  service: 'metrics-service', time: '2m ago',  resolved: false },
-  { id: 2, title: 'Deploy Successful',    message: 'v1.2.0 deployed to production',    severity: 'info',     service: 'api-gateway',     time: '15m ago', resolved: false },
-  { id: 3, title: 'DB Connection Pool',   message: 'Pool at 90% capacity',             severity: 'critical', service: 'postgres',        time: '1h ago',  resolved: false },
-  { id: 4, title: 'Build Passed',         message: 'All tests passed on main',         severity: 'success',  service: 'jenkins',         time: '2h ago',  resolved: true  },
-  { id: 5, title: 'Redis Memory',         message: 'Memory usage at 70%',              severity: 'warning',  service: 'redis',           time: '3h ago',  resolved: true  },
-]
+import { metricsApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/store/workspaceStore'
 
 const cfg = {
-  critical: { icon: XCircle,       color: 'text-red-500',    bg: 'bg-red-50 dark:bg-red-500/10',       border: 'border-red-200 dark:border-red-500/20',       dot: 'bg-red-500'    },
-  warning:  { icon: AlertTriangle, color: 'text-yellow-500', bg: 'bg-yellow-50 dark:bg-yellow-500/10', border: 'border-yellow-200 dark:border-yellow-500/20', dot: 'bg-yellow-500' },
-  info:     { icon: Info,          color: 'text-blue-500',   bg: 'bg-blue-50 dark:bg-blue-500/10',     border: 'border-blue-200 dark:border-blue-500/20',     dot: 'bg-blue-500'   },
-  success:  { icon: CheckCircle2,  color: 'text-green-500',  bg: 'bg-green-50 dark:bg-green-500/10',   border: 'border-green-200 dark:border-green-500/20',   dot: 'bg-green-500'  },
+  critical: { icon: XCircle, color: 'text-rose-300', bg: 'bg-rose-500/10', border: 'border-rose-400/20' },
+  warning: { icon: AlertTriangle, color: 'text-amber-300', bg: 'bg-amber-500/10', border: 'border-amber-400/20' },
+  info: { icon: Info, color: 'text-cyan-300', bg: 'bg-cyan-500/10', border: 'border-cyan-400/20' },
+  success: { icon: CheckCircle2, color: 'text-emerald-300', bg: 'bg-emerald-500/10', border: 'border-emerald-400/20' },
 }
 
 export function AlertsFeed() {
-  const [alerts, setAlerts] = useState<Alert[]>(INITIAL_ALERTS)
+  const { alerts, hydrateAlerts, resolveAlert } = useWorkspaceStore()
   const [showResolved, setShowResolved] = useState(false)
+  const [loading, setLoading] = useState(false)
 
-  const dismiss = (id: number) => setAlerts(a => a.filter(x => x.id !== id))
-  const resolve = (id: number) => setAlerts(a => a.map(x => x.id === id ? { ...x, resolved: true } : x))
+  const fetchAlerts = async () => {
+    setLoading(true)
+    try {
+      const data = await metricsApi.getAlerts()
+      hydrateAlerts(data)
+    } catch {
+      hydrateAlerts([])
+    } finally {
+      setLoading(false)
+    }
+  }
 
-  const visible = alerts.filter(a => showResolved || !a.resolved)
-  const unresolved = alerts.filter(a => !a.resolved).length
+  useEffect(() => { fetchAlerts() }, [])
+
+  const markResolved = async (id: string) => {
+    try {
+      await metricsApi.resolveAlert(id)
+      resolveAlert(id)
+    } catch {}
+  }
+
+  const visible = alerts.filter((alert) => showResolved || !alert.resolved)
+  const unresolved = alerts.filter((alert) => !alert.resolved).length
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm h-full flex flex-col">
-      {/* Header */}
-      <div className="p-5 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
-        <div className="flex items-center justify-between">
+    <div className="flex h-full flex-col rounded-[28px] border border-slate-800 bg-slate-950/90 shadow-xl shadow-slate-950/20">
+      <div className="flex-shrink-0 border-b border-slate-800 p-5">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Bell className="w-5 h-5 text-yellow-500" />
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+              <Bell className="h-5 w-5 text-amber-300" />
               Alerts
               {unresolved > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 text-xs font-bold bg-red-500 text-white rounded-full">
+                <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-xs font-bold text-white">
                   {unresolved}
                 </span>
               )}
             </h2>
-            <p className="text-sm text-gray-400 mt-0.5">{unresolved} active · {alerts.length - unresolved} resolved</p>
+            <p className="mt-0.5 text-sm text-slate-400">
+              {loading ? 'Loading live alerts' : `${unresolved} active / ${alerts.length - unresolved} resolved`}
+            </p>
           </div>
           <button
-            onClick={() => setShowResolved(v => !v)}
+            onClick={() => setShowResolved((value) => !value)}
             className={clsx(
-              'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition',
-              showResolved
-                ? 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              'flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition',
+              showResolved ? 'bg-cyan-400/15 text-cyan-200' : 'text-slate-400 hover:bg-white/5'
             )}
           >
-            {showResolved ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+            {showResolved ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
             {showResolved ? 'All' : 'Active'}
           </button>
         </div>
       </div>
 
-      {/* List */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+      <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
         <AnimatePresence>
           {visible.map((alert) => {
-            const c = cfg[alert.severity]
+            const item = cfg[alert.severity]
             return (
               <motion.div
                 key={alert.id}
@@ -83,38 +85,30 @@ export function AlertsFeed() {
                 animate={{ opacity: 1, x: 0, height: 'auto' }}
                 exit={{ opacity: 0, x: 20, height: 0 }}
                 transition={{ duration: 0.2 }}
-                className={clsx(
-                  'p-3 rounded-xl border group relative',
-                  c.bg, c.border,
-                  alert.resolved && 'opacity-50'
-                )}
+                className={clsx('rounded-xl border p-3', item.bg, item.border, alert.resolved && 'opacity-60')}
               >
                 <div className="flex items-start gap-2.5">
-                  <c.icon className={clsx('w-4 h-4 mt-0.5 flex-shrink-0', c.color)} />
-                  <div className="flex-1 min-w-0">
+                  <item.icon className={clsx('mt-0.5 h-4 w-4 flex-shrink-0', item.color)} />
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{alert.title}</p>
-                      <span className="text-xs text-gray-400 flex-shrink-0">{alert.time}</span>
+                      <p className="truncate text-sm font-medium text-white">{alert.title}</p>
+                      <span className="flex-shrink-0 text-xs text-slate-500">
+                        {alert.created_at ? new Date(alert.created_at).toLocaleTimeString() : ''}
+                      </span>
                     </div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{alert.message}</p>
-                    <div className="flex items-center justify-between mt-1.5">
-                      <span className="text-xs font-mono text-gray-400">{alert.service}</span>
+                    <p className="mt-0.5 text-xs text-slate-400">{alert.message}</p>
+                    <div className="mt-1.5 flex items-center justify-between">
+                      <span className="text-xs font-mono text-slate-500">{alert.service ?? 'system'}</span>
                       {!alert.resolved && (
                         <button
-                          onClick={() => resolve(alert.id)}
-                          className="text-xs text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 transition opacity-0 group-hover:opacity-100"
+                          onClick={() => markResolved(alert.id)}
+                          className="text-xs text-cyan-300 transition hover:text-cyan-200"
                         >
                           Resolve
                         </button>
                       )}
                     </div>
                   </div>
-                  <button
-                    onClick={() => dismiss(alert.id)}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition flex-shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </motion.div>
             )
@@ -122,9 +116,9 @@ export function AlertsFeed() {
         </AnimatePresence>
 
         {visible.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-8 text-gray-400">
-            <CheckCircle2 className="w-8 h-8 mb-2 text-green-400" />
-            <p className="text-sm">All clear!</p>
+          <div className="flex flex-col items-center justify-center py-8 text-slate-400">
+            <CheckCircle2 className="mb-2 h-8 w-8 text-emerald-400" />
+            <p className="text-sm">No live alerts</p>
           </div>
         )}
       </div>

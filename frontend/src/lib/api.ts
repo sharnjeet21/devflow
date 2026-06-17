@@ -1,11 +1,13 @@
 import axios from 'axios'
 import { useAuthStore } from '@/store/authStore'
 
-const API_URL = typeof window !== 'undefined'
-  ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost/api')
-  : 'http://api-gateway:4000'
+const getApiUrl = () => {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL
+  if (typeof window !== 'undefined') return `${window.location.origin}/api`
+  return 'http://localhost:4000'
+}
 
-const api = axios.create({ baseURL: API_URL })
+const api = axios.create({ baseURL: getApiUrl() })
 
 // Attach token to every request
 api.interceptors.request.use((config) => {
@@ -28,12 +30,20 @@ export const authApi = {
     const { data } = await api.get('/users/me')
     return data
   },
+  users: async () => {
+    const { data } = await api.get('/users/')
+    return data
+  },
 }
 
 // Metrics API
 export const metricsApi = {
   getSystem: async () => {
     const { data } = await api.get('/metrics/system')
+    return data
+  },
+  getInsights: async () => {
+    const { data } = await api.get('/metrics/insights')
     return data
   },
   getCpuHistory: async () => {
@@ -50,6 +60,14 @@ export const metricsApi = {
   },
   getPipelineStats: async () => {
     const { data } = await api.get('/pipelines/stats')
+    return data
+  },
+  getAlerts: async () => {
+    const { data } = await api.get('/alerts/')
+    return data
+  },
+  resolveAlert: async (id: string) => {
+    const { data } = await api.patch(`/alerts/${id}/resolve`)
     return data
   },
 }

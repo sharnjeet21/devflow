@@ -49,19 +49,3 @@ VALUES (
     '$2a$10$MOZjEms.iSE380UNDsvQe.5i9HD/yTcG67kcpGwU2KBNNi8cd1Qye',
     'admin'
 ) ON CONFLICT (email) DO NOTHING;
-
--- Seed sample pipeline runs
-INSERT INTO pipeline_runs (pipeline_name, branch, commit_hash, commit_message, status, duration_seconds)
-VALUES
-    ('Build & Test', 'main', 'a1b2c3d', 'feat: add user dashboard', 'success', 142),
-    ('Build & Test', 'dev', 'e4f5g6h', 'fix: resolve auth token bug', 'success', 98),
-    ('Deploy to Staging', 'main', 'a1b2c3d', 'feat: add user dashboard', 'running', NULL),
-    ('Build & Test', 'feature/metrics', 'i7j8k9l', 'feat: add metrics charts', 'failed', 67),
-    ('Deploy to Production', 'main', 'z9y8x7w', 'release: v1.2.0', 'success', 210);
-
--- Seed sample alerts
-INSERT INTO alerts (title, message, severity, service)
-VALUES
-    ('High CPU Usage', 'CPU usage exceeded 85% threshold', 'warning', 'metrics-service'),
-    ('Deployment Successful', 'v1.2.0 deployed to production', 'info', 'api-gateway'),
-    ('Database Connection Pool', 'Connection pool at 90% capacity', 'critical', 'postgres');

@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: devflow-api-gateway
+    metrics_path: /internal/metrics
+    static_configs:
+      - targets:
+          - api-gateway:4000
+
+  - job_name: devflow-auth-service
+    metrics_path: /internal/metrics
+    static_configs:
+      - targets:
+          - auth-service:4001
+
+  - job_name: devflow-metrics-service
+    metrics_path: /internal/metrics
+    static_configs:
+      - targets:
+          - metrics-service:4002

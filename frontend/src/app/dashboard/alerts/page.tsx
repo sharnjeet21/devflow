@@ -1,113 +1,130 @@
 'use client'
-import { motion } from 'framer-motion'
-import { AlertTriangle, XCircle, Info, CheckCircle2 } from 'lucide-react'
-import clsx from 'clsx'
 
-const alerts = [
-  { id: 1, title: 'High CPU Usage',      message: 'CPU exceeded 85% threshold',       severity: 'warning',  service: 'metrics-service', time: '2m ago',  resolved: false },
-  { id: 2, title: 'Deploy Successful',   message: 'v1.2.0 deployed to production',    severity: 'info',     service: 'api-gateway',     time: '15m ago', resolved: false },
-  { id: 3, title: 'DB Connection Pool',  message: 'Pool at 90% capacity',             severity: 'critical', service: 'postgres',        time: '1h ago',  resolved: false },
-  { id: 4, title: 'Build Passed',        message: 'All tests passed on main',         severity: 'success',  service: 'jenkins',         time: '2h ago',  resolved: true  },
-  { id: 5, title: 'Redis Memory',        message: 'Memory usage at 70%',              severity: 'warning',  service: 'redis',           time: '3h ago',  resolved: true  },
-  { id: 6, title: 'SSL Certificate',     message: 'Certificate expires in 14 days',   severity: 'warning',  service: 'nginx',           time: '5h ago',  resolved: false },
-  { id: 7, title: 'Auth Service Restart',message: 'Service restarted unexpectedly',   severity: 'critical', service: 'auth-service',    time: '6h ago',  resolved: true  },
-  { id: 8, title: 'Backup Completed',    message: 'Daily DB backup finished',         severity: 'success',  service: 'postgres',        time: '8h ago',  resolved: true  },
-]
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { AlertTriangle, CheckCircle2, Info, RefreshCw, XCircle } from 'lucide-react'
+import clsx from 'clsx'
+import { metricsApi } from '@/lib/api'
+import { useWorkspaceStore } from '@/store/workspaceStore'
 
 const severityConfig = {
-  critical: { icon: XCircle,       color: 'text-red-500',    bg: 'bg-red-50 dark:bg-red-500/10',       border: 'border-red-200 dark:border-red-500/20',       badge: 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400' },
-  warning:  { icon: AlertTriangle, color: 'text-yellow-500', bg: 'bg-yellow-50 dark:bg-yellow-500/10', border: 'border-yellow-200 dark:border-yellow-500/20', badge: 'bg-yellow-100 dark:bg-yellow-500/20 text-yellow-600 dark:text-yellow-400' },
-  info:     { icon: Info,          color: 'text-blue-500',   bg: 'bg-blue-50 dark:bg-blue-500/10',     border: 'border-blue-200 dark:border-blue-500/20',     badge: 'bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400' },
-  success:  { icon: CheckCircle2,  color: 'text-green-500',  bg: 'bg-green-50 dark:bg-green-500/10',   border: 'border-green-200 dark:border-green-500/20',   badge: 'bg-green-100 dark:bg-green-500/20 text-green-600 dark:text-green-400' },
-}
-
-const counts = {
-  critical: alerts.filter(a => a.severity === 'critical' && !a.resolved).length,
-  warning:  alerts.filter(a => a.severity === 'warning'  && !a.resolved).length,
-  info:     alerts.filter(a => a.severity === 'info'     && !a.resolved).length,
-  success:  alerts.filter(a => a.severity === 'success'  && !a.resolved).length,
+  critical: { icon: XCircle, color: 'text-rose-300', bg: 'bg-rose-500/10', border: 'border-rose-400/15' },
+  warning: { icon: AlertTriangle, color: 'text-amber-300', bg: 'bg-amber-500/10', border: 'border-amber-400/15' },
+  info: { icon: Info, color: 'text-cyan-300', bg: 'bg-cyan-500/10', border: 'border-cyan-400/15' },
+  success: { icon: CheckCircle2, color: 'text-emerald-300', bg: 'bg-emerald-500/10', border: 'border-emerald-400/15' },
 }
 
 export default function AlertsPage() {
+  const { alerts, hydrateAlerts, resolveAlert } = useWorkspaceStore()
+  const [loading, setLoading] = useState(false)
+
+  const fetchAlerts = async () => {
+    setLoading(true)
+    try {
+      const data = await metricsApi.getAlerts()
+      hydrateAlerts(data)
+    } catch {
+      hydrateAlerts([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { fetchAlerts() }, [])
+
+  const markResolved = async (id: string) => {
+    try {
+      await metricsApi.resolveAlert(id)
+      resolveAlert(id)
+    } catch {}
+  }
+
+  const counts = {
+    critical: alerts.filter((alert) => alert.severity === 'critical' && !alert.resolved).length,
+    warning: alerts.filter((alert) => alert.severity === 'warning' && !alert.resolved).length,
+    info: alerts.filter((alert) => alert.severity === 'info' && !alert.resolved).length,
+    success: alerts.filter((alert) => alert.severity === 'success' && !alert.resolved).length,
+  }
+
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto">
-      {/* Header */}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Alerts</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">System notifications and incident tracking</p>
+    <div className="mx-auto max-w-[1600px] space-y-6">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="panel-dark rounded-[32px] p-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-white">Incident Queue</h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">
+              Live alerts from the PostgreSQL alert register.
+            </p>
+          </div>
+          <button onClick={fetchAlerts} className="inline-flex items-center gap-2 rounded-2xl border border-white/10 px-4 py-2.5 text-sm text-slate-300 transition hover:bg-white/5">
+            <RefreshCw className={clsx('h-4 w-4', loading && 'animate-spin')} />
+            Refresh
+          </button>
+        </div>
       </motion.div>
 
-      {/* Summary cards */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-2 sm:grid-cols-4 gap-4"
-      >
-        {(['critical', 'warning', 'info', 'success'] as const).map((sev) => {
-          const cfg = severityConfig[sev]
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {(['critical', 'warning', 'info', 'success'] as const).map((severity) => {
+          const cfg = severityConfig[severity]
           return (
-            <div key={sev} className={clsx('rounded-2xl p-4 border', cfg.bg, cfg.border)}>
-              <div className="flex items-center gap-2 mb-2">
-                <cfg.icon className={clsx('w-4 h-4', cfg.color)} />
-                <span className="text-sm font-medium capitalize text-gray-700 dark:text-gray-300">{sev}</span>
-              </div>
-              <p className={clsx('text-2xl font-bold', cfg.color)}>{counts[sev]}</p>
-              <p className="text-xs text-gray-400 mt-0.5">active</p>
+            <div key={severity} className={clsx('rounded-[24px] border p-4', cfg.bg, cfg.border)}>
+              <cfg.icon className={clsx('mb-3 h-5 w-5', cfg.color)} />
+              <p className={clsx('text-3xl font-bold', cfg.color)}>{counts[severity]}</p>
+              <p className="mt-1 text-sm capitalize text-slate-300">{severity}</p>
             </div>
           )
         })}
-      </motion.div>
+      </div>
 
-      {/* Alerts list */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.2 }}
-        className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden"
-      >
-        <div className="p-6 border-b border-gray-200 dark:border-gray-800">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">All Alerts</h2>
-          <p className="text-sm text-gray-400 mt-0.5">{alerts.length} total alerts</p>
+      <div className="overflow-hidden rounded-[28px] border border-slate-800 bg-slate-950/90">
+        <div className="border-b border-slate-800 p-5">
+          <h2 className="text-lg font-semibold text-white">Alert register</h2>
+          <p className="mt-1 text-sm text-slate-400">{alerts.length} live records</p>
         </div>
-
-        <div className="divide-y divide-gray-100 dark:divide-gray-800">
-          {alerts.map((alert, i) => {
-            const cfg = severityConfig[alert.severity as keyof typeof severityConfig]
+        <div className="divide-y divide-slate-800">
+          {alerts.map((alert, index) => {
+            const cfg = severityConfig[alert.severity]
             return (
               <motion.div
                 key={alert.id}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className="flex items-start gap-4 p-5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                transition={{ delay: index * 0.04 }}
+                className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start"
               >
-                <div className={clsx('mt-0.5 p-2 rounded-xl', cfg.bg)}>
-                  <cfg.icon className={clsx('w-4 h-4', cfg.color)} />
+                <div className={clsx('flex h-11 w-11 items-center justify-center rounded-2xl border', cfg.bg, cfg.border)}>
+                  <cfg.icon className={clsx('h-4 w-4', cfg.color)} />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{alert.title}</p>
-                    <span className={clsx('text-xs px-2 py-0.5 rounded-full font-medium capitalize', cfg.badge)}>
-                      {alert.severity}
-                    </span>
-                    {alert.resolved && (
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 dark:bg-gray-800 text-gray-500">
-                        Resolved
-                      </span>
-                    )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-white">{alert.title}</p>
+                    <span className={clsx('rounded-full px-2 py-0.5 text-[11px] capitalize', cfg.bg, cfg.color)}>{alert.severity}</span>
+                    {alert.resolved && <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-slate-400">Resolved</span>}
                   </div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{alert.message}</p>
-                  <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-xs font-mono text-gray-400">{alert.service}</span>
-                    <span className="text-xs text-gray-400">{alert.time}</span>
+                  <p className="mt-1 text-sm text-slate-300">{alert.message}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                    <span className="font-mono">{alert.service ?? 'system'}</span>
+                    {alert.created_at && <span>{new Date(alert.created_at).toLocaleString()}</span>}
                   </div>
                 </div>
+                {!alert.resolved && (
+                  <button
+                    onClick={() => markResolved(alert.id)}
+                    className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-200 transition hover:bg-cyan-500/15"
+                  >
+                    Resolve
+                  </button>
+                )}
               </motion.div>
             )
           })}
+          {alerts.length === 0 && (
+            <div className="p-10 text-center text-sm text-slate-400">
+              No live alert records found.
+            </div>
+          )}
         </div>
-      </motion.div>
+      </div>
     </div>
   )
 }

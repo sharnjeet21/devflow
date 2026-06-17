@@ -1,49 +1,45 @@
 'use client'
+
 import { motion } from 'framer-motion'
+import { CheckCircle2, Container, Cpu, MemoryStick, XCircle } from 'lucide-react'
 import { ContainerGrid } from '@/components/dashboard/ContainerGrid'
-import { Container, CheckCircle2, XCircle, Cpu, MemoryStick } from 'lucide-react'
+import { useWorkspaceStore } from '@/store/workspaceStore'
 import clsx from 'clsx'
 
-const stats = [
-  { label: 'Total',    value: '7',       icon: Container,    color: 'text-indigo-500', bg: 'bg-indigo-50 dark:bg-indigo-500/10', border: 'border-indigo-200 dark:border-indigo-500/20' },
-  { label: 'Running',  value: '7',       icon: CheckCircle2, color: 'text-green-500',  bg: 'bg-green-50 dark:bg-green-500/10',   border: 'border-green-200 dark:border-green-500/20'   },
-  { label: 'Stopped',  value: '0',       icon: XCircle,      color: 'text-red-500',    bg: 'bg-red-50 dark:bg-red-500/10',       border: 'border-red-200 dark:border-red-500/20'       },
-  { label: 'CPU Total','value': '7.6%',  icon: Cpu,          color: 'text-blue-500',   bg: 'bg-blue-50 dark:bg-blue-500/10',     border: 'border-blue-200 dark:border-blue-500/20'     },
-  { label: 'RAM Total', value: '672 MB', icon: MemoryStick,  color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-500/10', border: 'border-purple-200 dark:border-purple-500/20' },
-]
-
 export default function ContainersPage() {
+  const { containers } = useWorkspaceStore()
+  const stats = [
+    { label: 'Total', value: String(containers.length), icon: Container, color: 'text-cyan-300', bg: 'bg-cyan-500/10', border: 'border-cyan-400/15' },
+    { label: 'Running', value: String(containers.filter((container) => container.state === 'running').length), icon: CheckCircle2, color: 'text-emerald-300', bg: 'bg-emerald-500/10', border: 'border-emerald-400/15' },
+    { label: 'Degraded', value: String(containers.filter((container) => container.state === 'degraded').length), icon: XCircle, color: 'text-amber-300', bg: 'bg-amber-500/10', border: 'border-amber-400/15' },
+    { label: 'CPU total', value: `${containers.reduce((sum, container) => sum + container.cpu_percent, 0).toFixed(1)}%`, icon: Cpu, color: 'text-sky-300', bg: 'bg-sky-500/10', border: 'border-sky-400/15' },
+    { label: 'RAM total', value: `${containers.reduce((sum, container) => sum + container.memory_mb, 0)} MB`, icon: MemoryStick, color: 'text-violet-300', bg: 'bg-violet-500/10', border: 'border-violet-400/15' },
+  ]
+
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Docker Containers</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">Monitor and manage all running containers in real-time</p>
+    <div className="mx-auto max-w-[1600px] space-y-6">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="panel-dark rounded-[32px] p-6">
+        <h1 className="text-3xl font-bold text-white">Runtime Surface</h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-300">Monitor fleet health, compare resource pressure, and intervene quickly when service quality slips.</p>
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4"
-      >
-        {stats.map((s, i) => (
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+        {stats.map((stat, index) => (
           <motion.div
-            key={s.label}
+            key={stat.label}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: i * 0.05 }}
-            className={clsx('rounded-2xl p-4 border', s.bg, s.border)}
+            transition={{ delay: index * 0.04 }}
+            className={clsx('rounded-[24px] border p-4', stat.bg, stat.border)}
           >
-            <s.icon className={clsx('w-4 h-4 mb-2', s.color)} />
-            <p className={clsx('text-2xl font-bold', s.color)}>{s.value}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{s.label}</p>
+            <stat.icon className={clsx('mb-3 h-4 w-4', stat.color)} />
+            <p className={clsx('text-2xl font-bold', stat.color)}>{stat.value}</p>
+            <p className="mt-1 text-xs text-slate-400">{stat.label}</p>
           </motion.div>
         ))}
-      </motion.div>
+      </div>
 
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }}>
-        <ContainerGrid />
-      </motion.div>
+      <ContainerGrid />
     </div>
   )
 }

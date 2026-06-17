@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
 import docker
-import os
+from docker.errors import DockerException
 
 router = APIRouter()
 
@@ -19,44 +19,44 @@ class ContainerInfo(BaseModel):
 
 def get_docker_client():
     try:
-        return docker.from_env()
-    except Exception:
+        client = docker.from_env(timeout=3)
+        client.ping()
+        return client
+    except DockerException:
         return None
+
+def get_container_stats(client, container_id: str) -> tuple[float, float]:
+    stats = client.api.stats(container_id, stream=False, one_shot=True)
+    cpu_stats = stats.get('cpu_stats', {})
+    precpu_stats = stats.get('precpu_stats', {})
+    cpu_usage = cpu_stats.get('cpu_usage', {})
+    precpu_usage = precpu_stats.get('cpu_usage', {})
+
+    cpu_delta = cpu_usage.get('total_usage', 0) - precpu_usage.get('total_usage', 0)
+    system_delta = cpu_stats.get('system_cpu_usage', 0) - precpu_stats.get('system_cpu_usage', 0)
+    online_cpus = cpu_stats.get('online_cpus') or len(cpu_usage.get('percpu_usage') or []) or 1
+    cpu_percent = ((cpu_delta / system_delta) * online_cpus * 100.0) if system_delta > 0 else 0.0
+
+    mem_mb = stats.get('memory_stats', {}).get('usage', 0) / (1024**2)
+    return round(cpu_percent, 2), round(mem_mb, 2)
 
 @router.get("/", response_model=List[ContainerInfo])
 def list_containers():
     client = get_docker_client()
     if not client:
-        # Return mock data if Docker socket not available
-        return [
-            ContainerInfo(id="abc123", name="devflow_frontend", image="devflow-frontend:latest",
-                         status="running", state="running", ports={}, created="2024-01-01T00:00:00Z",
-                         cpu_percent=2.5, memory_mb=128.0),
-            ContainerInfo(id="def456", name="devflow_gateway", image="devflow-gateway:latest",
-                         status="running", state="running", ports={}, created="2024-01-01T00:00:00Z",
-                         cpu_percent=1.2, memory_mb=64.0),
-            ContainerInfo(id="ghi789", name="devflow_postgres", image="postgres:16-alpine",
-                         status="running", state="running", ports={}, created="2024-01-01T00:00:00Z",
-                         cpu_percent=0.8, memory_mb=256.0),
-            ContainerInfo(id="jkl012", name="devflow_redis", image="redis:7-alpine",
-                         status="running", state="running", ports={}, created="2024-01-01T00:00:00Z",
-                         cpu_percent=0.3, memory_mb=32.0),
-        ]
+        raise HTTPException(status_code=503, detail="Docker socket is unavailable")
+
+    try:
+        docker_containers = client.containers.list(all=True)
+    except DockerException as exc:
+        raise HTTPException(status_code=503, detail="Docker socket is unavailable or unreadable") from exc
 
     containers = []
-    for c in client.containers.list(all=True):
+    for c in docker_containers:
         try:
-            stats = c.stats(stream=False)
-            cpu_delta = stats['cpu_stats']['cpu_usage']['total_usage'] - \
-                        stats['precpu_stats']['cpu_usage']['total_usage']
-            system_delta = stats['cpu_stats']['system_cpu_usage'] - \
-                           stats['precpu_stats']['system_cpu_usage']
-            cpu_percent = (cpu_delta / system_delta) * 100.0 if system_delta > 0 else 0.0
-            mem_mb = stats['memory_stats'].get('usage', 0) / (1024**2)
-        except Exception:
-            cpu_percent = 0.0
-            mem_mb = 0.0
-
+            cpu_percent, mem_mb = get_container_stats(client, c.id)
+        except DockerException:
+            cpu_percent, mem_mb = 0.0, 0.0
         containers.append(ContainerInfo(
             id=c.short_id,
             name=c.name,

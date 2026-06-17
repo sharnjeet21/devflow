@@ -25,7 +25,6 @@ authRouter.post('/register', async (req: Request, res: Response) => {
   try {
     const { name, email, password } = registerSchema.parse(req.body);
 
-    // Check if user exists
     const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
     if (existing.rows.length > 0) {
       return res.status(409).json({ error: 'Email already registered' });
@@ -45,7 +44,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
       JWT_OPTIONS
     );
 
-    return res.status(201).json({ user, token });
+    return res.status(201).json({ user, token, mode: 'database' });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: err.errors });
@@ -64,12 +63,11 @@ authRouter.post('/login', async (req: Request, res: Response) => {
       'SELECT id, name, email, password_hash, role, avatar_url FROM users WHERE email = $1',
       [email]
     );
+    const user = result.rows[0];
 
-    if (result.rows.length === 0) {
+    if (!user) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
-
-    const user = result.rows[0];
     const valid = await bcrypt.compare(password, user.password_hash);
 
     if (!valid) {
@@ -83,7 +81,7 @@ authRouter.post('/login', async (req: Request, res: Response) => {
     );
 
     const { password_hash, ...safeUser } = user;
-    return res.json({ user: safeUser, token });
+    return res.json({ user: safeUser, token, mode: 'database' });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: err.errors });
